@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Bus Booking Ledger</title>
 <!--
 ==========================================================================
@@ -35,7 +35,7 @@ main{max-width:1100px;margin:0 auto;padding:14px}
 .kpi .l{font-size:12px;color:var(--mut)}.kpi .v{font-size:22px;font-weight:700;margin-top:2px}.kpi .s{font-size:12px;color:var(--mut)}
 h2{font-size:16px;margin:0 0 10px}h3{font-size:14px;margin:0 0 8px}
 label{display:block;font-size:12px;color:var(--mut);margin:0 0 3px}
-input,select,textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+input,select,textarea{width:100%;font-size:16px;min-height:42px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
 input:focus,select:focus{outline:2px solid var(--pri);outline-offset:-1px}
 .f{margin-bottom:10px}.row{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 button.b{border:0;background:var(--pri);color:#fff;padding:10px 16px;border-radius:9px;font:inherit;font-weight:600;cursor:pointer}
@@ -57,6 +57,34 @@ th{font-size:12px;color:var(--mut);font-weight:600}td.n,th.n{text-align:right;wh
 .note{font-size:12.5px;color:var(--mut)}.warn{background:#fef3c7;color:#92400e;padding:8px 10px;border-radius:8px;font-size:13px;margin-bottom:10px}
 .ok{color:var(--ok)}.bad{color:var(--bad)}.right{text-align:right}.flex{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 #login{max-width:380px;margin:12vh auto}.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:9px;z-index:50}
+.ic{display:none}.stick{position:static}
+@media(max-width:700px){
+ body{font-size:15px}main{padding:10px 10px 96px}
+ header{padding:8px 10px;gap:6px}header h1{font-size:15px;min-width:0;flex:1 1 55%}header h1 small{font-size:11px}
+ header #mon{flex:1 1 40%;min-width:0}header .pill{font-size:11px}
+ nav{position:fixed;left:0;right:0;bottom:0;z-index:20;border-top:1px solid var(--line);border-bottom:0;padding:4px 2px calc(4px + env(safe-area-inset-bottom));gap:0;justify-content:space-around;overflow:visible;box-shadow:0 -2px 10px rgba(0,0,0,.08)}
+ nav button{flex:1;min-width:0;padding:4px 0;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:10.5px;border-radius:8px}
+ nav button .ic{display:block;font-size:20px;line-height:1.1}nav button .lb{white-space:nowrap}
+ .toast{bottom:84px;max-width:92vw;text-align:center}
+ .types{grid-template-columns:1fr 1fr;gap:6px}.types button{padding:8px}.types button span{font-size:11px}
+ .row{grid-template-columns:1fr 1fr}.row .f:only-child,.row .f:nth-child(3):last-child{grid-column:1/-1}
+ button.b{min-height:44px}button.b.sm{min-height:36px;padding:6px 12px}
+ .stick{position:sticky;bottom:64px;z-index:10;background:var(--bg);padding:8px 0;margin:0 -10px;padding-left:10px;padding-right:10px;border-top:1px solid var(--line)}
+ .stick .b{flex:1}
+ .card{padding:12px}.kpi .v{font-size:19px}
+ .grid.g4{grid-template-columns:1fr 1fr}
+ table.stack,table.stack tbody,table.stack tfoot,table.stack tr,table.stack td{display:block;width:100%}
+ table.stack thead{display:none}
+ table.stack tr{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px;background:var(--card)}
+ table.stack td{display:flex;justify-content:space-between;gap:10px;border:0;padding:3px 0;text-align:right!important;white-space:normal}
+ table.stack td::before{content:attr(data-l);color:var(--mut);font-size:12px;text-align:left;flex:0 0 auto}
+ table.stack td.first{font-weight:600;border-bottom:1px solid var(--line);padding-bottom:5px;margin-bottom:3px}
+ table.stack td.first::before{content:none}
+ table.stack td.acts{justify-content:flex-end;flex-wrap:wrap;gap:6px;padding-top:6px}table.stack td.acts::before{content:none}
+ table.stack tfoot tr{background:var(--pri2)}
+ .scroll table:not(.stack) td:first-child,.scroll table:not(.stack) th:first-child{position:sticky;left:0;background:var(--card)}
+ .bars{height:120px}
+}
 #inv{display:none}
 @media print{body>*:not(#inv){display:none!important}#inv{display:block!important;background:#fff;color:#000;padding:0}}
 #inv{font-family:Georgia,serif;font-size:13px;max-width:780px;margin:auto}#inv table th,#inv table td{border:1px solid #999;color:#000}
@@ -190,14 +218,15 @@ function render(soft){
   const root=$("#app");
   if(!S.user){root.innerHTML=loginHtml();bindLogin();return}
   const ca=S.role==="ca";
-  const tabs=[["dash","Dashboard"],["add",S.editId?"Edit entry":"+ New entry"],["list","Entries"],["comm","Commission"],...(ca?[["gst","GST summary"],["set","Settings"]]:[])];
+  const tabs=[["dash","Dashboard","📊","Home"],["add",S.editId?"Edit entry":"+ New entry","➕",S.editId?"Edit":"New"],["list","Entries","🧾","Entries"],["comm","Commission","🤝","Commission"],...(ca?[["gst","GST summary","📑","GST"],["set","Settings","⚙️","Settings"]]:[])];
   if(!tabs.some(t=>t[0]===S.tab))S.tab="dash";
   root.innerHTML=`<header><h1>${esc(S.cfg.bizName)}<small>Bus booking ledger · ${ca?"CA view":"Operator entry"}${S.sync?" · synced "+S.sync.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit",second:"2-digit"}):""}</small></h1>
    <span class="pill ${S.mode==="live"?"live":"demo"}">${S.mode==="live"?"● Live · Google Sheet":"Demo – local only"}</span>
    <input type="month" id="mon" value="${S.month}" style="width:auto">
    <button class="b s sm" id="out">Sign out</button></header>
-   <nav>${tabs.map(t=>`<button data-t="${t[0]}" class="${S.tab===t[0]?"on":""}">${t[1]}</button>`).join("")}</nav>
+   <nav>${tabs.map(t=>`<button data-t="${t[0]}" class="${S.tab===t[0]?"on":""}"><span class="ic">${t[2]}</span><span class="lb" data-full="${esc(t[1])}" data-short="${esc(t[3])}"></span></button>`).join("")}</nav>
    <main id="main"></main>`;
+  const mq=matchMedia("(max-width:700px)");$$(".lb").forEach(l=>l.textContent=mq.matches?l.dataset.short:l.dataset.full);
   $("#mon").onchange=e=>{S.month=e.target.value||S.month;S.fy=fyOf(S.month+"-01");render()};
   $("#out").onclick=()=>{sessionStorage.removeItem("bb_role");sessionStorage.removeItem("bb_key");clearInterval(pollT);S.user=null;S.key="";render()};
   $$("nav button").forEach(b=>b.onclick=()=>{if(b.dataset.t!=="add")S.editId=null;S.tab=b.dataset.t;render()});
@@ -246,11 +275,12 @@ const kpi=(l,v,s)=>`<div class="card kpi" style="margin:0"><div class="l">${l}</
 function partyOf(e){return e.type==="comm"?e.principal:(e.type==="stage"?"Daily collection":e.party)}
 function entryTable(list,actions=true){
   if(!list.length)return `<p class="note">No entries yet.</p>`;
-  return `<div class="scroll"><table><thead><tr><th>Date</th><th>Type</th><th>Party / Principal</th><th>Bus · Route</th><th class="n">Value</th><th class="n">GST</th><th class="n">Total</th><th class="n">Received</th>${actions?"<th></th>":""}</tr></thead><tbody>
-  ${list.map(e=>`<tr><td>${esc(e.date)}${e.inv?`<div class="note">${esc(e.inv)}</div>`:""}</td><td><span class="tag ${TYPES[e.type].c}">${TYPES[e.type].n}</span></td><td>${esc(partyOf(e))}</td><td>${esc(e.vehicle||"")}<div class="note">${esc(e.route||"")}</div></td>
-  <td class="n">${inr(e.base)}</td><td class="n">${e.type==="comm"?"<span class='note'>monthly</span>":inr(e.gst)}</td><td class="n">${inr(e.total)}</td>
-  <td class="n ${e.total-(e.received||0)>0.5&&e.type!=="comm"?"bad":""}">${inr(e.received)}</td>
-  ${actions?`<td class="n">${actBtns(e)}</td>`:""}</tr>`).join("")}</tbody></table></div>`;
+  return `<div class="scroll"><table class="stack"><thead><tr><th>Party / Type</th><th>Date</th><th>Bus · Route</th><th class="n">Value</th><th class="n">GST</th><th class="n">Total</th><th class="n">Received</th>${actions?"<th></th>":""}</tr></thead><tbody>
+  ${list.map(e=>{const due=e.total-(e.received||0)>0.5&&e.type!=="comm";return `<tr><td class="first">${esc(partyOf(e))||"–"}<span class="tag ${TYPES[e.type].c}" style="margin-left:8px">${TYPES[e.type].n}</span></td>
+  <td data-l="Date">${esc(e.date)}${e.inv?` · <span class="note">${esc(e.inv)}</span>`:""}</td>  <td data-l="Bus · Route">${esc([e.vehicle,e.route].filter(Boolean).join(" · "))||"–"}</td>
+  <td class="n" data-l="Value">${inr(e.base)}</td><td class="n" data-l="GST">${e.type==="comm"?"<span class='note'>monthly</span>":inr(e.gst)}</td><td class="n" data-l="Total">${inr(e.total)}</td>
+  <td class="n ${due?"bad":""}" data-l="Received">${inr(e.received)}${due?` <span class="note bad">(due ${inr(e.total-e.received)})</span>`:""}</td>
+  ${actions?`<td class="n acts">${actBtns(e)}</td>`:""}</tr>`}).join("")}</tbody></table></div>`;
 }
 function actBtns(e){
   const lock=isLocked(e.date)&&S.role!=="ca";
@@ -309,9 +339,10 @@ function vAdd(m){
    <div class="f"><label>Reference / UTR / cheque no.</label><input name="ref" value="${esc(v.ref||"")}"></div></div>
    <div class="f"><label>Remarks</label><input name="note" value="${esc(v.note||"")}"></div>
    <div class="calc" id="calc"></div>
-   <div class="flex"><button class="b" type="submit">${e?"Update":"Save entry"}</button>${e?`<button class="b s" type="button" id="cx">Cancel</button>`:""}</div>
+   <div class="flex stick"><button class="b" type="submit">${e?"Update":"Save entry"}</button>${e?`<button class="b s" type="button" id="cx">Cancel</button>`:""}</div>
   </form></div>${dl("dv",vehicles)}${dl("dp",parties)}${dl("dpr",principals)}`;
   $$(".types button",m).forEach(b=>b.onclick=()=>{S.type=b.dataset.k;render()});
+  $$("input[type=number]",m).forEach(i=>i.setAttribute("inputmode","decimal"));
   const f=$("#f"),val=n=>f.elements[n]?.value,num=n=>+val(n)||0;
   if(e)$("#cx").onclick=()=>{S.editId=null;S.tab="list";render()};
   function recalc(src){
@@ -370,10 +401,10 @@ function vComm(m){
   const names=Object.keys(by),rate=S.cfg.commRate;
   m.innerHTML=`<div class="card"><h2>Monthly commission – ${monthName(S.month)}</h2>
    <p class="note">Bookings made for other operators are booked per trip and billed once a month. Each statement shows fares collected, your commission, GST @${rate}% on the commission and the net amount to pay the operator.</p>
-   ${names.length?`<div class="scroll"><table><thead><tr><th>Principal operator</th><th class="n">Trips</th><th class="n">Fare collected</th><th class="n">Commission</th><th class="n">GST ${rate}%</th><th class="n">Net payable</th><th>Settled</th><th></th></tr></thead><tbody>
+   ${names.length?`<div class="scroll"><table class="stack"><thead><tr><th>Principal operator</th><th class="n">Trips</th><th class="n">Fare collected</th><th class="n">Commission</th><th class="n">GST ${rate}%</th><th class="n">Net payable</th><th>Settled</th><th></th></tr></thead><tbody>
    ${names.map(p=>{const s=by[p],g=r2(s.comm*rate/100),net=r2(s.gross-s.comm-g),k=S.month+"|"+p,done=!!S.cfg.settled[k];
-     return `<tr><td>${esc(p)}<div class="note">${esc(S.cfg.commInv[k]||"")}</div></td><td class="n">${s.rows.length}</td><td class="n">${inr(s.gross)}</td><td class="n">${inr(s.comm)}</td><td class="n">${inr(g)}</td><td class="n"><b>${inr(net)}</b></td>
-     <td><input type="checkbox" data-k="${esc(k)}" style="width:auto" ${done?"checked":""}></td><td class="n"><button class="b s sm" data-p="${esc(p)}">Statement &amp; invoice</button></td></tr>`}).join("")}</tbody>
+     return `<tr><td class="first">${esc(p)} <span class="note">${esc(S.cfg.commInv[k]||"")}</span></td><td class="n" data-l="Trips">${s.rows.length}</td><td class="n" data-l="Fare collected">${inr(s.gross)}</td><td class="n" data-l="Commission">${inr(s.comm)}</td><td class="n" data-l="GST ${rate}%">${inr(g)}</td><td class="n" data-l="Net payable to operator"><b>${inr(net)}</b></td>
+     <td data-l="Settled with operator"><input type="checkbox" data-k="${esc(k)}" style="width:26px;min-height:26px" ${done?"checked":""}></td><td class="n acts"><button class="b s sm" data-p="${esc(p)}">Statement &amp; invoice</button></td></tr>`}).join("")}</tbody>
    <tfoot><tr><td>Total</td><td class="n">${l.length}</td><td class="n">${inr(l.reduce((a,e)=>a+e.gross,0))}</td><td class="n">${inr(l.reduce((a,e)=>a+e.base,0))}</td><td class="n">${inr(r2(l.reduce((a,e)=>a+e.base,0)*rate/100))}</td><td></td><td></td><td></td></tr></tfoot></table></div>`:`<p class="note">No commission bookings this month.</p>`}</div>`;
   $$("[data-k]",m).forEach(c=>c.onchange=async()=>{const s={...S.cfg.settled};c.checked?s[c.dataset.k]=true:delete s[c.dataset.k];await Store.cfg({settled:s});toast("Updated")});
   $$("[data-p]",m).forEach(b=>b.onclick=()=>printCommission(b.dataset.p,by[b.dataset.p]));
