@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bus Booking Ledger</title>
+<!--
+==========================================================================
+ BUS BOOKING LEDGER — live receipts app, backed by a Google Sheet
+ (same approach as Dream Destination). See Code.gs for the Apps Script.
+
+ SETUP
+ 1. New Google Sheet > Extensions > Apps Script > paste Code.gs.
+    Project Settings > Script properties: add OPERATOR_KEY and CA_KEY (two different passwords).
+ 2. Deploy > New deployment > Web app > Execute as: Me, Who has access: Anyone. Copy the /exec URL.
+ 3. Paste that URL into SHEETS_URL below and host this file anywhere (Firebase Hosting, etc.).
+ While SHEETS_URL is empty the app runs in DEMO mode (data stays in this browser only).
+==========================================================================
+-->
+<style>
+:root{--bg:#f4f6fa;--card:#fff;--ink:#14213d;--mut:#667085;--line:#e4e7ec;--pri:#1d4ed8;--pri2:#e8efff;
+--ev:#1d4ed8;--ed:#0f766e;--st:#b45309;--cm:#7c3aed;--ok:#15803d;--bad:#b91c1c;--r:12px}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1420;--card:#172033;--ink:#e8edf7;--mut:#9aa6bd;--line:#26324b;--pri:#6d9bff;--pri2:#1e2c4d;--ev:#6d9bff;--ed:#34d3c0;--st:#f5b25c;--cm:#b69bff;--ok:#4ade80;--bad:#f87171}}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header h1{font-size:17px;margin:0;flex:1;min-width:160px}header h1 small{display:block;font-weight:400;color:var(--mut);font-size:12px}
+.pill{font-size:12px;padding:3px 9px;border-radius:99px;background:var(--pri2);color:var(--pri);white-space:nowrap}
+.live{background:#dcfce7;color:#166534}.demo{background:#fef3c7;color:#92400e}
+nav{display:flex;gap:4px;overflow-x:auto;padding:8px 10px;background:var(--card);border-bottom:1px solid var(--line)}
+nav button{border:0;background:none;color:var(--mut);padding:8px 14px;border-radius:8px;font:inherit;cursor:pointer;white-space:nowrap}
+nav button.on{background:var(--pri2);color:var(--pri);font-weight:600}
+main{max-width:1100px;margin:0 auto;padding:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:14px}
+.grid{display:grid;gap:12px}.g4{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}.g2{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.kpi .l{font-size:12px;color:var(--mut)}.kpi .v{font-size:22px;font-weight:700;margin-top:2px}.kpi .s{font-size:12px;color:var(--mut)}
+h2{font-size:16px;margin:0 0 10px}h3{font-size:14px;margin:0 0 8px}
+label{display:block;font-size:12px;color:var(--mut);margin:0 0 3px}
+input,select,textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+input:focus,select:focus{outline:2px solid var(--pri);outline-offset:-1px}
+.f{margin-bottom:10px}.row{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+button.b{border:0;background:var(--pri);color:#fff;padding:10px 16px;border-radius:9px;font:inherit;font-weight:600;cursor:pointer}
+button.b.s{background:var(--pri2);color:var(--pri)}button.b.d{background:#fee2e2;color:var(--bad)}button.b.sm{padding:5px 10px;font-size:13px}
+.types{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-bottom:12px}
+.types button{text-align:left;border:2px solid var(--line);background:var(--card);color:var(--ink);padding:10px;border-radius:10px;font:inherit;cursor:pointer}
+.types button b{display:block}.types button span{font-size:12px;color:var(--mut)}
+.types button.on{border-color:var(--pri);background:var(--pri2)}
+.tag{font-size:11px;padding:2px 8px;border-radius:99px;font-weight:600;color:#fff;white-space:nowrap}
+.t-event{background:var(--ev)}.t-edu{background:var(--ed)}.t-stage{background:var(--st)}.t-comm{background:var(--cm)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:12px;color:var(--mut);font-weight:600}td.n,th.n{text-align:right;white-space:nowrap}
+.scroll{overflow-x:auto}tfoot td{font-weight:700;border-top:2px solid var(--line)}
+.calc{background:var(--pri2);border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:14px}
+.calc div{display:flex;justify-content:space-between}.calc .t{font-weight:700;border-top:1px solid var(--line);margin-top:4px;padding-top:4px}
+.bars{display:flex;gap:8px;align-items:flex-end;height:150px;padding-top:8px}
+.bar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:11px;color:var(--mut)}
+.bar i{display:block;width:100%;max-width:46px;border-radius:4px 4px 0 0}
+.note{font-size:12.5px;color:var(--mut)}.warn{background:#fef3c7;color:#92400e;padding:8px 10px;border-radius:8px;font-size:13px;margin-bottom:10px}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.right{text-align:right}.flex{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#login{max-width:380px;margin:12vh auto}.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:9px;z-index:50}
+#inv{display:none}
+@media print{body>*:not(#inv){display:none!important}#inv{display:block!important;background:#fff;color:#000;padding:0}}
+#inv{font-family:Georgia,serif;font-size:13px;max-width:780px;margin:auto}#inv table th,#inv table td{border:1px solid #999;color:#000}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="inv"></div>
+
+<script>
+/* ===================== CONFIG ===================== */
+const SHEETS_URL = "https://script.google.com/macros/s/AKfycbwkgfj7aKqyQqhg0FrczIVbMPt3U5BlsLRtSrR4m7g07BvMK9fCaHYh8k4ajXdfyBTL/exec";   // paste the Apps Script web-app /exec URL here to go live
+const POLL_MS = 8000;    // how often the screen refreshes from the Sheet
+
+const DEFAULTS = {
+  bizName:"Upkar Travels", gstin:"", address:"", homeState:"Uttar Pradesh",
+  eventRate:18, commRate:18, commPct:10, series:{}, sac:"9964",
+  vehicles:[], parties:[], principals:[], locked:{}, settled:{}, commInv:{}
+};
+const STATES=["Andhra Pradesh","Arunachal Pradesh","Assam","Bihar","Chhattisgarh","Delhi","Goa","Gujarat","Haryana","Himachal Pradesh","Jammu & Kashmir","Jharkhand","Karnataka","Kerala","Ladakh","Madhya Pradesh","Maharashtra","Manipur","Meghalaya","Mizoram","Nagaland","Odisha","Punjab","Rajasthan","Sikkim","Tamil Nadu","Telangana","Tripura","Uttar Pradesh","Uttarakhand","West Bengal","Chandigarh","Puducherry"];
+const TYPES={
+ event:{n:"Event / Charter",d:"Taxable – GST charged",c:"t-event"},
+ edu:{n:"Educational",d:"Exempt – students & staff",c:"t-edu"},
+ stage:{n:"Stage Carriage",d:"Exempt – daily collection",c:"t-stage"},
+ comm:{n:"Commission",d:"Booking for other operator",c:"t-comm"}
+};
+
+/* ===================== HELPERS ===================== */
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const r2=n=>Math.round((+n+Number.EPSILON)*100)/100;
+const inr=n=>"₹"+(+n||0).toLocaleString("en-IN",{minimumFractionDigits:0,maximumFractionDigits:2});
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const ym=d=>d.slice(0,7);
+const fyOf=d=>{const y=+d.slice(0,4),m=+d.slice(5,7);const s=m>=4?y:y-1;return s+"-"+String(s+1).slice(2)};
+const monthName=m=>new Date(m+"-01T00:00:00").toLocaleDateString("en-IN",{month:"short",year:"numeric"});
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+function toast(t){const e=document.createElement("div");e.className="toast";e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2400)}
+function csv(rows,name){const t=rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\n");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+t],{type:"text/csv"}));a.download=name;a.click()}
+
+/* ===================== DATA LAYER (Google Sheet live / local demo) ===================== */
+const S={mode:"demo",user:null,role:"operator",entries:[],cfg:{...DEFAULTS},tab:"dash",month:ym(today()),type:"event",editId:null,fy:fyOf(today()),filt:{type:"",q:""}};
+let pollT=null;
+const Store={
+  async api(body){
+    const r=await fetch(SHEETS_URL,{method:"POST",body:JSON.stringify({...body,key:S.key})});
+    const j=await r.json();if(j.error)throw new Error(j.error);return j;
+  },
+  async init(){
+    if(SHEETS_URL){
+      S.mode="live";S.key=sessionStorage.getItem("bb_key")||"";
+      if(S.key){try{await Store.login(S.key,true)}catch(e){S.key="";sessionStorage.removeItem("bb_key")}}
+      render();
+    }else{
+      try{S.entries=JSON.parse(localStorage.getItem("bb_entries")||"[]");S.cfg={...DEFAULTS,...JSON.parse(localStorage.getItem("bb_cfg")||"{}")}}catch(e){}
+      addEventListener("storage",e=>{if(e.key==="bb_entries"||e.key==="bb_cfg"){try{S.entries=JSON.parse(localStorage.getItem("bb_entries")||"[]");S.cfg={...DEFAULTS,...JSON.parse(localStorage.getItem("bb_cfg")||"{}")}}catch(x){}render(true)}});
+      const sess=sessionStorage.getItem("bb_role");if(sess){S.user="demo ("+sess+")";S.role=sess}
+      render();
+    }
+  },
+  async login(key,quiet){
+    S.key=key;const j=await Store.api({action:"login"});
+    S.role=j.role;S.user=j.role==="ca"?"CA":"Operator";sessionStorage.setItem("bb_key",key);
+    Store.apply(j.data);Store.poll();
+  },
+  apply(d){if(!d)return;S.entries=d.entries||[];S.cfg={...DEFAULTS,...(d.cfg||{})}},
+  poll(){clearInterval(pollT);pollT=setInterval(async()=>{if(document.hidden||!S.user)return;try{Store.apply((await Store.api({action:"list"})).data);S.sync=new Date();render(true)}catch(e){}},POLL_MS)},
+  async save(e){
+    if(S.mode==="live"){await Store.api({action:"save",entry:e});const i=S.entries.findIndex(x=>x.id===e.id);i>=0?S.entries[i]=e:S.entries.push(e)}
+    else{const i=S.entries.findIndex(x=>x.id===e.id);i>=0?S.entries[i]=e:S.entries.push(e);localStorage.setItem("bb_entries",JSON.stringify(S.entries))}
+  },
+  async del(id){
+    if(S.mode==="live")await Store.api({action:"del",id});
+    S.entries=S.entries.filter(x=>x.id!==id);
+    if(S.mode!=="live")localStorage.setItem("bb_entries",JSON.stringify(S.entries));
+  },
+  async cfg(patch){
+    S.cfg={...S.cfg,...patch};
+    if(S.mode==="live")await Store.api({action:"cfg",cfg:S.cfg});
+    else localStorage.setItem("bb_cfg",JSON.stringify(S.cfg));
+  }
+};
+
+/* ===================== BUSINESS LOGIC ===================== */
+const isLocked=d=>!!S.cfg.locked[ym(d)];
+function compute(e){ // derive amounts from raw inputs
+  const base=+e.base||0;
+  if(e.type==="event"){
+    const gst=r2(base*(+e.rate||0)/100), intra=(e.pos||S.cfg.homeState)===S.cfg.homeState;
+    e.gst=gst;e.cgst=intra?r2(gst/2):0;e.sgst=intra?r2(gst/2):0;e.igst=intra?0:gst;e.total=r2(base+gst);
+  }else if(e.type==="comm"){
+    const gross=+e.gross||0;e.base=r2(+e.commAmt||0);e.gst=0;e.cgst=e.sgst=e.igst=0;e.total=gross;
+  }else{e.gst=e.cgst=e.sgst=e.igst=0;e.total=base}
+  if(e.type==="stage"||e.type==="comm")e.received=e.total;
+  return e;
+}
+const SER={event:{label:"Event / charter – tax invoice",prefix:"EV/{FY}/",next:1,pad:4},edu:{label:"Educational – bill of supply",prefix:"BS/{FY}/",next:1,pad:4},comm:{label:"Commission invoice (monthly)",prefix:"CM/{FY}/",next:1,pad:3}};
+SER.all={label:"All bills – one common bill book",prefix:"UT/{FY}/",next:1,pad:4};
+const common=()=>S.cfg.common!==false;               // one bill book for every kind of bill (default)
+const sk=k=>common()?"all":k;
+const serOf=k=>({...SER[sk(k)],...((S.cfg.series||{})[sk(k)]||{})});
+const usedNos=t=>common()?[...S.entries.filter(x=>x.inv).map(x=>x.inv),...Object.values(S.cfg.commInv||{})]
+  :t==="comm"?Object.values(S.cfg.commInv||{}):S.entries.filter(x=>x.type===t&&x.inv).map(x=>x.inv);
+function nextInvNo(type,date){ // next = max(manually set number, highest number already used + 1)
+  const sr=serOf(type),fy=fyOf(date),pre=sr.prefix.replace("{FY}",fy);
+  const used=usedNos(type).filter(x=>x.startsWith(pre)).map(x=>parseInt(x.slice(pre.length),10)).filter(n=>!isNaN(n));
+  const manual=(!sr.prefix.includes("{FY}")||!sr.fy||sr.fy===fy)?(+sr.next||1):1;
+  return pre+String(Math.max(manual,used.length?Math.max(...used)+1:1)).padStart(+sr.pad||0,"0");
+}
+function summarize(list){
+  const z=()=>({n:0,base:0,gst:0,cgst:0,sgst:0,igst:0,total:0,recd:0,gross:0});
+  const o={event:z(),edu:z(),stage:z(),comm:z()};
+  for(const e of list){const s=o[e.type];s.n++;s.base+=e.base||0;s.gst+=e.gst||0;s.cgst+=e.cgst||0;s.sgst+=e.sgst||0;s.igst+=e.igst||0;s.total+=e.total||0;s.recd+=e.received||0;if(e.type==="comm")s.gross+=e.gross||0}
+  const cr=S.cfg.commRate/100,c=o.comm;c.gst=r2(c.base*cr);c.cgst=r2(c.gst/2);c.sgst=r2(c.gst/2);c.igst=0; // commission invoice assumed intra-state to principal; see Commission tab
+  o.turnover=o.event.base+o.edu.base+o.stage.base+o.comm.base;     // own revenue: commission gross is NOT turnover
+  o.exempt=o.edu.base+o.stage.base;
+  o.taxable=o.event.base+o.comm.base;
+  o.outGst=o.event.gst+o.comm.gst;
+  o.outstanding=[...list].filter(e=>e.type==="event"||e.type==="edu").reduce((a,e)=>a+(e.total-(e.received||0)),0);
+  return o;
+}
+const inMonth=m=>S.entries.filter(e=>ym(e.date)===m);
+const inFY=fy=>S.entries.filter(e=>fyOf(e.date)===fy);
+
+/* ===================== RENDER ===================== */
+let draft=null;
+function render(soft){
+  if(soft&&document.activeElement&&/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)&&S.tab==="add")return; // don't disturb typing
+  const root=$("#app");
+  if(!S.user){root.innerHTML=loginHtml();bindLogin();return}
+  const ca=S.role==="ca";
+  const tabs=[["dash","Dashboard"],["add",S.editId?"Edit entry":"+ New entry"],["list","Entries"],["comm","Commission"],...(ca?[["gst","GST summary"],["set","Settings"]]:[])];
+  if(!tabs.some(t=>t[0]===S.tab))S.tab="dash";
+  root.innerHTML=`<header><h1>${esc(S.cfg.bizName)}<small>Bus booking ledger · ${ca?"CA view":"Operator entry"}${S.sync?" · synced "+S.sync.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit",second:"2-digit"}):""}</small></h1>
+   <span class="pill ${S.mode==="live"?"live":"demo"}">${S.mode==="live"?"● Live · Google Sheet":"Demo – local only"}</span>
+   <input type="month" id="mon" value="${S.month}" style="width:auto">
+   <button class="b s sm" id="out">Sign out</button></header>
+   <nav>${tabs.map(t=>`<button data-t="${t[0]}" class="${S.tab===t[0]?"on":""}">${t[1]}</button>`).join("")}</nav>
+   <main id="main"></main>`;
+  $("#mon").onchange=e=>{S.month=e.target.value||S.month;S.fy=fyOf(S.month+"-01");render()};
+  $("#out").onclick=()=>{sessionStorage.removeItem("bb_role");sessionStorage.removeItem("bb_key");clearInterval(pollT);S.user=null;S.key="";render()};
+  $$("nav button").forEach(b=>b.onclick=()=>{if(b.dataset.t!=="add")S.editId=null;S.tab=b.dataset.t;render()});
+  ({dash:vDash,add:vAdd,list:vList,comm:vComm,gst:vGst,set:vSet})[S.tab]($("#main"));
+}
+function loginHtml(){
+  return `<div id="login" class="card"><h2>${esc(S.cfg.bizName)}</h2><p class="note">Bus booking ledger – sign in to continue.</p>
+  ${S.mode==="live"?`<div class="f"><label>Access key</label><input id="pw" type="password" autocomplete="current-password" placeholder="Operator key or CA key"></div>
+  <button class="b" id="go" style="width:100%">Sign in</button><p id="err" class="bad note"></p>`
+  :`<p class="warn">Demo mode – Google Sheet is not connected. Data is saved only in this browser.</p>
+  <button class="b" data-r="operator" style="width:100%;margin-bottom:8px">Enter as Operator</button>
+  <button class="b s" data-r="ca" style="width:100%">Enter as CA</button>`}</div>`;
+}
+function bindLogin(){
+  if(S.mode==="live"){const go=async()=>{$("#err").textContent="Signing in…";try{await Store.login($("#pw").value.trim());render()}catch(e){$("#err").textContent="Sign-in failed: "+e.message}};$("#go").onclick=go;$("#pw").onkeydown=e=>{if(e.key==="Enter")go()}}
+  else $$("[data-r]").forEach(b=>b.onclick=()=>{S.role=b.dataset.r;S.user="demo ("+S.role+")";sessionStorage.setItem("bb_role",S.role);render()});
+}
+
+/* ---------- Dashboard ---------- */
+function vDash(m){
+  const mo=summarize(inMonth(S.month)),fy=summarize(inFY(S.fy)),ca=S.role==="ca";
+  const months=[];for(let i=5;i>=0;i--){const d=new Date(S.month+"-01T00:00:00");d.setMonth(d.getMonth()-i);months.push(d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"))}
+  const series=months.map(x=>({x,s:summarize(inMonth(x))})),mx=Math.max(1,...series.map(a=>a.s.turnover));
+  const recent=[...S.entries].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).slice(0,8);
+  m.innerHTML=`
+  <div class="grid g4">
+   ${kpi("Turnover – "+monthName(S.month),inr(mo.turnover),`FY ${S.fy}: ${inr(fy.turnover)}`)}
+   ${kpi("Taxable value",inr(mo.taxable),"Event + commission")}
+   ${kpi("Exempt value",inr(mo.exempt),"Educational + stage carriage")}
+   ${kpi("Output GST (month)",inr(mo.outGst),`FY ${S.fy}: ${inr(fy.outGst)}`)}
+   ${kpi("Outstanding to receive",inr(mo.outstanding),"Event + educational bills")}
+  </div><div style="height:12px"></div>
+  <div class="grid g2">
+   <div class="card"><h2>By booking type – ${monthName(S.month)}</h2>
+    ${Object.keys(TYPES).map(k=>{const s=mo[k];return `<div class="flex" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span><span class="tag ${TYPES[k].c}">${TYPES[k].n}</span> <span class="note">${s.n} entries</span></span><b>${inr(s.base)}</b></div>`}).join("")}
+    <p class="note" style="margin-top:8px">Commission shows only the commission earned. Fares collected for other operators (${inr(mo.comm.gross)} this month) are not your turnover.</p></div>
+   <div class="card"><h2>Last 6 months – turnover</h2><div class="bars">
+    ${series.map(a=>{const s=a.s,h=v=>Math.max(0,v/mx*100);return `<div class="bar" title="${monthName(a.x)}: ${inr(s.turnover)}"><i style="height:${h(s.event.base)}%;background:var(--ev)"></i><i style="height:${h(s.edu.base)}%;background:var(--ed)"></i><i style="height:${h(s.stage.base)}%;background:var(--st)"></i><i style="height:${h(s.comm.base)}%;background:var(--cm)"></i>${monthName(a.x).slice(0,3)}</div>`}).join("")}
+   </div><p class="note">Blue event · teal educational · amber stage · violet commission</p></div>
+  </div>
+  <div class="card"><h2>Latest entries (live)</h2>${entryTable(recent,false)}</div>`;
+}
+const kpi=(l,v,s)=>`<div class="card kpi" style="margin:0"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
+
+/* ---------- Entry table ---------- */
+function partyOf(e){return e.type==="comm"?e.principal:(e.type==="stage"?"Daily collection":e.party)}
+function entryTable(list,actions=true){
+  if(!list.length)return `<p class="note">No entries yet.</p>`;
+  return `<div class="scroll"><table><thead><tr><th>Date</th><th>Type</th><th>Party / Principal</th><th>Bus · Route</th><th class="n">Value</th><th class="n">GST</th><th class="n">Total</th><th class="n">Received</th>${actions?"<th></th>":""}</tr></thead><tbody>
+  ${list.map(e=>`<tr><td>${esc(e.date)}${e.inv?`<div class="note">${esc(e.inv)}</div>`:""}</td><td><span class="tag ${TYPES[e.type].c}">${TYPES[e.type].n}</span></td><td>${esc(partyOf(e))}</td><td>${esc(e.vehicle||"")}<div class="note">${esc(e.route||"")}</div></td>
+  <td class="n">${inr(e.base)}</td><td class="n">${e.type==="comm"?"<span class='note'>monthly</span>":inr(e.gst)}</td><td class="n">${inr(e.total)}</td>
+  <td class="n ${e.total-(e.received||0)>0.5&&e.type!=="comm"?"bad":""}">${inr(e.received)}</td>
+  ${actions?`<td class="n">${actBtns(e)}</td>`:""}</tr>`).join("")}</tbody></table></div>`;
+}
+function actBtns(e){
+  const lock=isLocked(e.date)&&S.role!=="ca";
+  if(lock)return `<span class="note">🔒 locked</span>`;
+  const bal=(e.total-(e.received||0))>0.5&&(e.type==="event"||e.type==="edu");
+  return `${bal?`<button class="b s sm" data-a="pay" data-id="${e.id}">Receive balance</button> `:""}${e.inv?`<button class="b s sm" data-a="inv" data-id="${e.id}">Bill</button> `:""}<button class="b s sm" data-a="edit" data-id="${e.id}">Edit</button> <button class="b d sm" data-a="del" data-id="${e.id}">✕</button>`;
+}
+function bindActions(root){
+  $$("[data-a]",root).forEach(b=>b.onclick=async()=>{
+    const e=S.entries.find(x=>x.id===b.dataset.id);if(!e)return;
+    if(b.dataset.a==="edit"){S.editId=e.id;S.type=e.type;S.tab="add";render()}
+    if(b.dataset.a==="del"&&confirm("Delete this entry?")){await Store.del(e.id);toast("Deleted");render()}
+    if(b.dataset.a==="pay"){e.received=e.total;e.updatedAt=Date.now();await Store.save(e);toast("Marked fully received");render()}
+    if(b.dataset.a==="inv")printInvoice(e);
+  });
+}
+
+/* ---------- Add / Edit ---------- */
+function vAdd(m){
+  const e=S.editId?S.entries.find(x=>x.id===S.editId):null;if(e)S.type=e.type;
+  const t=S.type,v=e||{date:today(),rate:S.cfg.eventRate,pos:S.cfg.homeState,commPct:S.cfg.commPct,mode:"Cash"};
+  const dl=(id,arr)=>`<datalist id="${id}">${[...new Set(arr)].map(x=>`<option value="${esc(x)}">`).join("")}</datalist>`;
+  const parties=[...new Set([...S.cfg.parties,...S.entries.filter(x=>x.type===t&&x.party).map(x=>x.party)])];
+  const vehicles=[...new Set([...S.cfg.vehicles,...S.entries.map(x=>x.vehicle).filter(Boolean)])];
+  const principals=[...new Set([...S.cfg.principals,...S.entries.map(x=>x.principal).filter(Boolean)])];
+  m.innerHTML=`<div class="card"><h2>${e?"Edit entry":"New receipt / booking"}</h2>
+  ${e?"":`<div class="types">${Object.keys(TYPES).map(k=>`<button data-k="${k}" class="${t===k?"on":""}"><b>${TYPES[k].n}</b><span>${TYPES[k].d}</span></button>`).join("")}</div>`}
+  <form id="f">
+   <div class="row"><div class="f"><label>Date</label><input type="date" name="date" required value="${esc(v.date)}"></div>
+   <div class="f"><label>Bus no.</label><input name="vehicle" list="dv" value="${esc(v.vehicle||"")}" placeholder="UP11 AB 1234"></div></div>
+   ${t==="event"?`<div class="row"><div class="f"><label>Customer name *</label><input name="party" list="dp" required value="${esc(v.party||"")}"></div>
+     <div class="f"><label>Customer GSTIN (optional)</label><input name="gstin" value="${esc(v.gstin||"")}" maxlength="15"></div>
+     <div class="f"><label>Place of supply</label><select name="pos">${STATES.map(s=>`<option ${s===v.pos?"selected":""}>${s}</option>`).join("")}</select></div></div>
+     <div class="f"><label>Event / route</label><input name="route" value="${esc(v.route||"")}" placeholder="Wedding – Saharanpur to Haridwar"></div>`:""}
+   ${t==="edu"?`<div class="row"><div class="f"><label>School / college *</label><input name="party" list="dp" required value="${esc(v.party||"")}"></div>
+     <div class="f"><label>Route / purpose</label><input name="route" value="${esc(v.route||"")}" placeholder="Daily students transport / picnic"></div></div>
+     <div class="f"><label><input type="checkbox" name="recog" style="width:auto" ${v.recog===false?"":"checked"}> Recognised educational institution; service is transport of students / faculty / staff</label>
+     <div class="warn" id="rw" style="display:none;margin-top:6px">Exemption may not apply if the recipient is not a recognised educational institution or the trip is not for students/staff. Treat as an Event booking instead.</div></div>`:""}
+   ${t==="stage"?`<div class="f"><label>Route / permit</label><input name="route" value="${esc(v.route||"")}" placeholder="Saharanpur – Delhi"></div>`:""}
+   ${t==="comm"?`<div class="row"><div class="f"><label>Principal operator (bus owner) *</label><input name="principal" list="dpr" required value="${esc(v.principal||"")}"></div>
+     <div class="f"><label>Passenger / customer</label><input name="party" value="${esc(v.party||"")}"></div></div>
+     <div class="f"><label>Route / trip</label><input name="route" value="${esc(v.route||"")}"></div>`:""}
+
+   ${t==="event"?`<div class="row"><div class="f"><label>Booking amount (before GST) ₹ *</label><input type="number" step="0.01" min="0" name="base" required value="${v.base??""}"></div>
+     <div class="f"><label>GST rate %</label><select name="rate">${[18,5,0].map(r=>`<option ${+v.rate===r?"selected":""}>${r}</option>`).join("")}</select></div>
+     <div class="f"><label>Received so far ₹</label><input type="number" step="0.01" min="0" name="received" value="${v.received??""}"></div></div>`:""}
+   ${t==="edu"?`<div class="row"><div class="f"><label>Booking amount ₹ *</label><input type="number" step="0.01" min="0" name="base" required value="${v.base??""}"></div>
+     <div class="f"><label>Received so far ₹</label><input type="number" step="0.01" min="0" name="received" value="${v.received??""}"></div></div>`:""}
+   ${t==="stage"?`<div class="row"><div class="f"><label>Day's collection ₹ *</label><input type="number" step="0.01" min="0" name="base" required value="${v.base??""}"></div>
+     <div class="f"><label>Tickets / trips (optional)</label><input type="number" name="trips" value="${v.trips??""}"></div></div>`:""}
+   ${t==="comm"?`<div class="row"><div class="f"><label>Fare collected for principal ₹ *</label><input type="number" step="0.01" min="0" name="gross" required value="${v.gross??""}"></div>
+     <div class="f"><label>Commission %</label><input type="number" step="0.01" name="commPct" value="${v.commPct??""}"></div>
+     <div class="f"><label>Commission ₹ (auto, editable)</label><input type="number" step="0.01" name="commAmt" value="${v.commAmt??""}"></div></div>`:""}
+
+   <div class="row">${t==="event"||t==="edu"?`<div class="f"><label>Bill no. (auto – editable)</label><input name="inv" value="${esc(v.inv||nextInvNo(t,v.date))}"></div>`:""}<div class="f"><label>Payment mode</label><select name="mode">${["Cash","UPI","Bank transfer","Cheque","Card"].map(x=>`<option ${x===v.mode?"selected":""}>${x}</option>`).join("")}</select></div>
+   <div class="f"><label>Reference / UTR / cheque no.</label><input name="ref" value="${esc(v.ref||"")}"></div></div>
+   <div class="f"><label>Remarks</label><input name="note" value="${esc(v.note||"")}"></div>
+   <div class="calc" id="calc"></div>
+   <div class="flex"><button class="b" type="submit">${e?"Update":"Save entry"}</button>${e?`<button class="b s" type="button" id="cx">Cancel</button>`:""}</div>
+  </form></div>${dl("dv",vehicles)}${dl("dp",parties)}${dl("dpr",principals)}`;
+  $$(".types button",m).forEach(b=>b.onclick=()=>{S.type=b.dataset.k;render()});
+  const f=$("#f"),val=n=>f.elements[n]?.value,num=n=>+val(n)||0;
+  if(e)$("#cx").onclick=()=>{S.editId=null;S.tab="list";render()};
+  function recalc(src){
+    if(t==="comm"){
+      if(src==="gross"||src==="commPct")f.elements.commAmt.value=r2(num("gross")*num("commPct")/100)||"";
+      const c=num("commAmt");$("#calc").innerHTML=`<div><span>Commission earned (your income)</span><b>${inr(c)}</b></div><div><span>Payable to principal (before monthly GST on commission)</span><b>${inr(num("gross")-c)}</b></div><p class="note" style="margin:6px 0 0">GST @${S.cfg.commRate}% on commission is billed on the monthly commission invoice.</p>`;
+    }else if(t==="event"){
+      const b=num("base"),g=r2(b*num("rate")/100),intra=val("pos")===S.cfg.homeState;
+      $("#calc").innerHTML=`<div><span>Taxable value</span><span>${inr(b)}</span></div><div><span>${intra?`CGST ${num("rate")/2}% + SGST ${num("rate")/2}%`:`IGST ${num("rate")}%`}</span><span>${inr(g)}</span></div><div class="t"><span>Invoice total</span><span>${inr(b+g)}</span></div><div><span>Balance to receive</span><span>${inr(Math.max(0,b+g-num("received")))}</span></div>`;
+    }else{
+      const b=num(t==="stage"?"base":"base");$("#calc").innerHTML=`<div class="t"><span>Exempt supply – no GST</span><span>${inr(b)}</span></div>${t==="edu"?`<div><span>Balance to receive</span><span>${inr(Math.max(0,b-num("received")))}</span></div>`:""}`;
+    }
+    if(t==="edu"){$("#rw").style.display=f.elements.recog.checked?"none":"block"}
+  }
+  f.oninput=ev=>recalc(ev.target.name);f.onchange=ev=>recalc(ev.target.name);recalc();
+  f.onsubmit=async ev=>{
+    ev.preventDefault();
+    const d=Object.fromEntries(new FormData(f).entries());
+    if(isLocked(d.date)&&S.role!=="ca"){toast("This month is locked by your CA");return}
+    if(t==="edu"&&!f.elements.recog.checked){toast("Tick 'recognised educational institution' or book it as an Event");return}
+    const n=e||{id:uid(),createdAt:Date.now(),by:S.user};
+    Object.assign(n,{type:t,date:d.date,vehicle:d.vehicle?.trim(),party:d.party?.trim(),route:d.route?.trim(),mode:d.mode,ref:d.ref?.trim(),note:d.note?.trim(),updatedAt:Date.now()});
+    if(t==="event")Object.assign(n,{gstin:d.gstin?.trim().toUpperCase(),pos:d.pos,rate:+d.rate,base:+d.base,received:+d.received||0});
+    if(t==="edu")Object.assign(n,{base:+d.base,received:+d.received||0,recog:true});
+    if(t==="stage")Object.assign(n,{base:+d.base,trips:+d.trips||0});
+    if(t==="comm")Object.assign(n,{principal:d.principal.trim(),gross:+d.gross,commPct:+d.commPct||0,commAmt:r2(+d.commAmt||0)});
+    if(t==="event"||t==="edu"){n.inv=(d.inv||"").trim()||n.inv||nextInvNo(t,n.date);
+      if(S.entries.some(x=>x.id!==n.id&&x.inv===n.inv&&(common()||x.type===t))){toast("Bill no. "+n.inv+" is already used");return}}
+    compute(n);
+    if(t==="event"||t==="edu")n.received=Math.min(n.received,n.total);
+    try{await Store.save(n);toast(e?"Updated":"Saved");S.editId=null;S.tab="list";S.month=ym(n.date);render()}catch(x){toast("Save failed: "+x.message)}
+  };
+}
+
+/* ---------- Entries list ---------- */
+function vList(m){
+  let l=inMonth(S.month).filter(e=>(!S.filt.type||e.type===S.filt.type)&&(!S.filt.q||JSON.stringify(e).toLowerCase().includes(S.filt.q.toLowerCase())));
+  l.sort((a,b)=>b.date.localeCompare(a.date)||(b.createdAt||0)-(a.createdAt||0));
+  const s=summarize(l);
+  m.innerHTML=`<div class="card"><div class="flex" style="justify-content:space-between"><h2 style="margin:0">Entries – ${monthName(S.month)}</h2>
+   <div class="flex"><select id="ft" style="width:auto"><option value="">All types</option>${Object.keys(TYPES).map(k=>`<option value="${k}" ${S.filt.type===k?"selected":""}>${TYPES[k].n}</option>`).join("")}</select>
+   <input id="fq" placeholder="Search…" value="${esc(S.filt.q)}" style="width:150px"><button class="b s sm" id="ex">Export CSV</button></div></div>
+   <div style="height:10px"></div>${entryTable(l)}
+   <p class="note">${l.length} entries · Value ${inr(l.reduce((a,e)=>a+e.base,0))} · GST on bills ${inr(s.event.gst)} · Billed total ${inr(l.filter(e=>e.type!=="comm").reduce((a,e)=>a+e.total,0))}</p></div>`;
+  $("#ft").onchange=e=>{S.filt.type=e.target.value;render()};
+  $("#fq").onchange=e=>{S.filt.q=e.target.value;render()};
+  $("#ex").onclick=()=>csv([["Date","Type","Invoice","Party/Principal","Bus","Route","Place of supply","Value","CGST","SGST","IGST","Total","Received","Mode","Ref","Fare collected (commission)","Commission %","Remarks"],
+    ...l.map(e=>[e.date,TYPES[e.type].n,e.inv,partyOf(e),e.vehicle,e.route,e.pos,e.base,e.cgst,e.sgst,e.igst,e.total,e.received,e.mode,e.ref,e.gross,e.commPct,e.note])],"entries-"+S.month+".csv");
+  bindActions(m);
+}
+
+/* ---------- Commission (monthly) ---------- */
+function vComm(m){
+  const l=inMonth(S.month).filter(e=>e.type==="comm"),by={};
+  l.forEach(e=>(by[e.principal]??={rows:[],gross:0,comm:0}, by[e.principal].rows.push(e), by[e.principal].gross+=e.gross, by[e.principal].comm+=e.base));
+  const names=Object.keys(by),rate=S.cfg.commRate;
+  m.innerHTML=`<div class="card"><h2>Monthly commission – ${monthName(S.month)}</h2>
+   <p class="note">Bookings made for other operators are booked per trip and billed once a month. Each statement shows fares collected, your commission, GST @${rate}% on the commission and the net amount to pay the operator.</p>
+   ${names.length?`<div class="scroll"><table><thead><tr><th>Principal operator</th><th class="n">Trips</th><th class="n">Fare collected</th><th class="n">Commission</th><th class="n">GST ${rate}%</th><th class="n">Net payable</th><th>Settled</th><th></th></tr></thead><tbody>
+   ${names.map(p=>{const s=by[p],g=r2(s.comm*rate/100),net=r2(s.gross-s.comm-g),k=S.month+"|"+p,done=!!S.cfg.settled[k];
+     return `<tr><td>${esc(p)}<div class="note">${esc(S.cfg.commInv[k]||"")}</div></td><td class="n">${s.rows.length}</td><td class="n">${inr(s.gross)}</td><td class="n">${inr(s.comm)}</td><td class="n">${inr(g)}</td><td class="n"><b>${inr(net)}</b></td>
+     <td><input type="checkbox" data-k="${esc(k)}" style="width:auto" ${done?"checked":""}></td><td class="n"><button class="b s sm" data-p="${esc(p)}">Statement &amp; invoice</button></td></tr>`}).join("")}</tbody>
+   <tfoot><tr><td>Total</td><td class="n">${l.length}</td><td class="n">${inr(l.reduce((a,e)=>a+e.gross,0))}</td><td class="n">${inr(l.reduce((a,e)=>a+e.base,0))}</td><td class="n">${inr(r2(l.reduce((a,e)=>a+e.base,0)*rate/100))}</td><td></td><td></td><td></td></tr></tfoot></table></div>`:`<p class="note">No commission bookings this month.</p>`}</div>`;
+  $$("[data-k]",m).forEach(c=>c.onchange=async()=>{const s={...S.cfg.settled};c.checked?s[c.dataset.k]=true:delete s[c.dataset.k];await Store.cfg({settled:s});toast("Updated")});
+  $$("[data-p]",m).forEach(b=>b.onclick=()=>printCommission(b.dataset.p,by[b.dataset.p]));
+}
+
+/* ---------- GST summary (CA) ---------- */
+function vGst(m){
+  const months=[];const y=+S.fy.slice(0,4);for(let i=0;i<12;i++){const mm=(3+i)%12+1,yy=mm>=4?y:y+1;months.push(yy+"-"+String(mm).padStart(2,"0"))}
+  const rows=months.map(x=>({x,s:summarize(inMonth(x))}));
+  const T=rows.reduce((a,{s})=>{["event","edu","stage","comm"].forEach(k=>a[k]+=s[k].base);a.gst+=s.event.gst;a.cg+=s.event.cgst+s.comm.cgst;a.sg+=s.event.sgst+s.comm.sgst;a.ig+=s.event.igst;a.cgst18+=s.comm.gst;return a},{event:0,edu:0,stage:0,comm:0,gst:0,cg:0,sg:0,ig:0,cgst18:0});
+  const cur=summarize(inMonth(S.month));
+  m.innerHTML=`<div class="card"><div class="flex" style="justify-content:space-between"><h2 style="margin:0">GST summary – FY ${S.fy}</h2><div class="flex"><select id="fy" style="width:auto">${[-1,0,1].map(o=>{const a=+fyOf(today()).slice(0,4)+o,f=a+"-"+String(a+1).slice(2);return `<option ${f===S.fy?"selected":""}>${f}</option>`}).join("")}</select><button class="b s sm" id="ex">Export CSV</button></div></div>
+   <div style="height:10px"></div><div class="scroll"><table><thead><tr><th>Month</th><th class="n">Event taxable</th><th class="n">Event GST</th><th class="n">Commission</th><th class="n">GST on comm.</th><th class="n">Educational (exempt)</th><th class="n">Stage (exempt)</th><th class="n">Total output GST</th><th class="n">Turnover</th></tr></thead><tbody>
+   ${rows.map(({x,s})=>`<tr><td>${monthName(x)}</td><td class="n">${inr(s.event.base)}</td><td class="n">${inr(s.event.gst)}</td><td class="n">${inr(s.comm.base)}</td><td class="n">${inr(s.comm.gst)}</td><td class="n">${inr(s.edu.base)}</td><td class="n">${inr(s.stage.base)}</td><td class="n"><b>${inr(s.outGst)}</b></td><td class="n">${inr(s.turnover)}</td></tr>`).join("")}</tbody>
+   <tfoot><tr><td>Total</td><td class="n">${inr(T.event)}</td><td class="n">${inr(T.gst)}</td><td class="n">${inr(T.comm)}</td><td class="n">${inr(T.cgst18)}</td><td class="n">${inr(T.edu)}</td><td class="n">${inr(T.stage)}</td><td class="n">${inr(T.gst+T.cgst18)}</td><td class="n">${inr(T.event+T.comm+T.edu+T.stage)}</td></tr></tfoot></table></div></div>
+  <div class="card"><h2>Return mapping – ${monthName(S.month)}</h2><div class="scroll"><table><tbody>
+   <tr><td>GSTR-3B 3.1(a) taxable outward – event/charter</td><td class="n">${inr(cur.event.base)}</td><td class="n">CGST ${inr(cur.event.cgst)} · SGST ${inr(cur.event.sgst)} · IGST ${inr(cur.event.igst)}</td></tr>
+   <tr><td>GSTR-3B 3.1(a) taxable outward – commission</td><td class="n">${inr(cur.comm.base)}</td><td class="n">CGST ${inr(cur.comm.cgst)} · SGST ${inr(cur.comm.sgst)} <span class="note">(IGST if principal is out of state)</span></td></tr>
+   <tr><td>GSTR-3B 3.1(c) exempt outward – educational + stage carriage</td><td class="n">${inr(cur.exempt)}</td><td class="n">–</td></tr>
+   <tr><td>GSTR-1 – B2B (customer GSTIN given)</td><td class="n">${inr(inMonth(S.month).filter(e=>e.type==="event"&&e.gstin).reduce((a,e)=>a+e.base,0))}</td><td class="n">rest of event bookings go to B2C</td></tr></tbody></table></div>
+   <p class="note" style="margin-top:8px">Event / charter rate in Settings (currently ${S.cfg.eventRate}%; default 18% with full ITC, the 5% option has ITC restricted to same-line input services). Educational transport of students/staff for recognised institutions and stage-carriage services are exempt. Commission is taxable @18%. Please confirm conditions for each client before filing.</p></div>`;
+  $("#fy").onchange=e=>{S.fy=e.target.value;render()};
+  $("#ex").onclick=()=>csv([["Month","Event taxable","Event GST","Commission","GST on commission","Educational exempt","Stage exempt","Output GST","Turnover"],...rows.map(({x,s})=>[x,s.event.base,s.event.gst,s.comm.base,s.comm.gst,s.edu.base,s.stage.base,s.outGst,s.turnover])],"gst-summary-FY"+S.fy+".csv");
+}
+
+/* ---------- Settings (CA) ---------- */
+function vSet(m){
+  const c=S.cfg,months=Object.keys(c.locked).filter(k=>c.locked[k]);
+  m.innerHTML=`<div class="card"><h2>Business details</h2><div class="row">
+   <div class="f"><label>Business name</label><input id="s1" value="${esc(c.bizName)}"></div><div class="f"><label>GSTIN</label><input id="s2" value="${esc(c.gstin)}" maxlength="15"></div>
+   <div class="f"><label>Home state (for CGST/SGST vs IGST)</label><select id="s3">${STATES.map(s=>`<option ${s===c.homeState?"selected":""}>${s}</option>`).join("")}</select></div></div>
+   <div class="f"><label>Address (printed on bills)</label><input id="s4" value="${esc(c.address)}"></div>
+   <div class="row"><div class="f"><label>Default event GST % (18 = full ITC option, 5 = restricted ITC)</label><select id="s5">${[5,18].map(r=>`<option ${+c.eventRate===r?"selected":""}>${r}</option>`).join("")}</select></div>
+   <div class="f"><label>GST % on commission</label><input type="number" id="s6" value="${c.commRate}"></div>
+   <div class="f"><label>Default commission %</label><input type="number" step="0.01" id="s7" value="${c.commPct}"></div>
+   </div>
+   <h3 style="margin-top:6px">Bill number series</h3>
+   <div class="f"><label><input type="checkbox" id="cm" style="width:auto" ${common()?"checked":""}> One common bill book for all bills – event invoices, educational bills and commission invoices share a single running number (recommended; matches a single physical bill book)</label></div>
+   <p class="note">Enter the number of the <b>next</b> bill to be issued (if your last bill is 187, enter 188). Prefix can use {FY} for the financial year, e.g. <code>EV/{FY}/</code> → EV/2026-27/188. Leave the prefix empty for plain numbers. The app never goes below the highest number already used.</p>
+   <div class="scroll"><table><thead><tr><th>Series</th><th>Prefix</th><th>Next no.</th><th>Digits</th><th>Next bill will be</th></tr></thead><tbody>
+   ${(common()?["all"]:["event","edu","comm"]).map(k=>{const q={...SER[k],...((S.cfg.series||{})[k]||{})};return `<tr><td>${SER[k].label}</td><td><input id="sp_${k}" value="${esc(q.prefix)}" style="min-width:110px"></td><td><input type="number" min="1" id="sn_${k}" value="${q.next}" style="width:90px"></td><td><input type="number" min="0" max="8" id="sd_${k}" value="${q.pad}" style="width:70px"></td><td><b>${esc(nextInvNo(k==="all"?"event":k,today()))}</b></td></tr>`}).join("")}</tbody></table></div>
+   <div style="height:10px"></div>
+   <div class="f"><label>Buses (comma separated)</label><input id="s9" value="${esc(c.vehicles.join(", "))}"></div>
+   <div class="f"><label>Regular customers / institutions (comma separated)</label><input id="s10" value="${esc(c.parties.join(", "))}"></div>
+   <div class="f"><label>Principal operators (comma separated)</label><input id="s11" value="${esc(c.principals.join(", "))}"></div>
+   <button class="b" id="sv">Save settings</button></div>
+  <div class="card"><h2>Lock a month</h2><p class="note">After you finalise a month's return, lock it so the operator can no longer add, edit or delete entries in that month.</p>
+   <div class="flex"><input type="month" id="lm" value="${S.month}" style="width:auto"><button class="b s" id="lk">Lock</button><button class="b s" id="ul">Unlock</button></div>
+   <p class="note">Locked: ${months.length?months.map(monthName).join(", "):"none"}</p></div>
+  <div class="card"><h2>Demo data</h2><p class="note">${S.mode==="demo"?"Load sample entries to try the app (demo mode only).":"Sample data is available only in demo mode."}</p>${S.mode==="demo"?`<button class="b s" id="sd">Load sample data</button> <button class="b d" id="cl">Clear all</button>`:""}</div>`;
+  $("#cm").onchange=async()=>{await Store.cfg({common:$("#cm").checked});render()};
+  const L=s=>s.split(",").map(x=>x.trim()).filter(Boolean);
+  $("#sv").onclick=async()=>{await Store.cfg({bizName:$("#s1").value.trim()||"Bus Operator",gstin:$("#s2").value.trim().toUpperCase(),homeState:$("#s3").value,address:$("#s4").value.trim(),eventRate:+$("#s5").value,commRate:+$("#s6").value||18,commPct:+$("#s7").value||0,common:$("#cm").checked,series:{...(S.cfg.series||{}),...Object.fromEntries($$("[id^=sp_]").map(e=>e.id.slice(3)).map(k=>[k,{prefix:$("#sp_"+k).value.trim(),next:+$("#sn_"+k).value||1,pad:+$("#sd_"+k).value||0,fy:fyOf(today())}]))},vehicles:L($("#s9").value),parties:L($("#s10").value),principals:L($("#s11").value)});toast("Saved");render()};
+  $("#lk").onclick=async()=>{await Store.cfg({locked:{...c.locked,[$("#lm").value]:true}});toast("Locked");render()};
+  $("#ul").onclick=async()=>{const l={...c.locked};delete l[$("#lm").value];await Store.cfg({locked:l});toast("Unlocked");render()};
+  if(S.mode==="demo"){$("#sd").onclick=sample;$("#cl").onclick=()=>{if(confirm("Delete ALL demo data?")){S.entries=[];localStorage.setItem("bb_entries","[]");render()}}}
+}
+async function sample(){
+  const d=new Date(),mk=(o)=>{const base=new Date(d.getFullYear(),d.getMonth(),o.day);o.date=base.getFullYear()+"-"+String(base.getMonth()+1).padStart(2,"0")+"-"+String(base.getDate()).padStart(2,"0");delete o.day;return o};
+  const L=[
+   {type:"event",day:3,vehicle:"UP11 AB 1234",party:"Sharma Wedding Party",route:"Saharanpur – Haridwar",base:42000,rate:5,pos:S.cfg.homeState,received:20000,mode:"UPI"},
+   {type:"event",day:9,vehicle:"UP11 AB 5678",party:"Delhi Tours Pvt Ltd",route:"Delhi – Shimla",base:96000,rate:5,pos:"Delhi",gstin:"07AAACD1234F1Z5",received:100800,mode:"Bank transfer"},
+   {type:"edu",day:5,vehicle:"UP11 AB 1234",party:"Alpine Public School",route:"Annual picnic",base:28000,received:28000,mode:"Cheque",recog:true},
+   {type:"stage",day:6,vehicle:"UP11 AB 9012",route:"Saharanpur – Delhi",base:31500,mode:"Cash"},
+   {type:"stage",day:7,vehicle:"UP11 AB 9012",route:"Saharanpur – Delhi",base:29800,mode:"Cash"},
+   {type:"comm",day:8,vehicle:"HR 37 C 4455",principal:"Balaji Travels",party:"Gupta family",route:"Saharanpur – Jaipur",gross:48000,commPct:10,commAmt:4800,mode:"UPI"},
+   {type:"comm",day:12,vehicle:"UK 08 B 7788",principal:"Balaji Travels",party:"Verma group",route:"Saharanpur – Mussoorie",gross:36000,commPct:10,commAmt:3600,mode:"Cash"}];
+  for(const o of L){const e=compute({id:uid(),createdAt:Date.now(),by:"demo",...mk(o)});if(e.type==="event"||e.type==="edu")e.inv=nextInvNo(e.type,e.date);if(e.received==null)e.received=e.total;e.received=Math.min(e.received,e.total);await Store.save(e)}
+  toast("Sample data loaded");S.tab="dash";render();
+}
+
+/* ===================== PRINTING ===================== */
+function hdrBlock(title){const c=S.cfg;return `<div style="text-align:center"><h2 style="margin:0">${esc(c.bizName)}</h2><div>${esc(c.address)}</div><div>${c.gstin?"GSTIN: "+esc(c.gstin):""}</div><h3 style="margin:10px 0;border-top:1px solid #000;border-bottom:1px solid #000;padding:4px">${title}</h3></div>`}
+function showInv(html){$("#inv").innerHTML=html;setTimeout(()=>window.print(),50)}
+function printInvoice(e){
+  const tax=e.type==="event";
+  showInv(`${hdrBlock(tax?"TAX INVOICE":"BILL OF SUPPLY (Exempt supply)")}
+  <table style="border:0"><tr><td style="border:0">No: <b>${esc(e.inv)}</b></td><td style="border:0;text-align:right">Date: <b>${esc(e.date)}</b></td></tr></table>
+  <p>To: <b>${esc(e.party)}</b>${e.gstin?"<br>GSTIN: "+esc(e.gstin):""}${tax?"<br>Place of supply: "+esc(e.pos):""}</p>
+  <table><thead><tr><th>Description</th><th>SAC</th><th style="text-align:right">Amount ₹</th></tr></thead><tbody>
+  <tr><td>Passenger transport by bus${e.vehicle?" ("+esc(e.vehicle)+")":""} – ${esc(e.route||"")}</td><td>${esc(S.cfg.sac)}</td><td style="text-align:right">${r2(e.base).toFixed(2)}</td></tr>
+  ${tax?(e.cgst||e.sgst?`<tr><td colspan="2">CGST @${e.rate/2}%</td><td style="text-align:right">${e.cgst.toFixed(2)}</td></tr><tr><td colspan="2">SGST @${e.rate/2}%</td><td style="text-align:right">${e.sgst.toFixed(2)}</td></tr>`:`<tr><td colspan="2">IGST @${e.rate}%</td><td style="text-align:right">${e.igst.toFixed(2)}</td></tr>`):""}
+  <tr><td colspan="2"><b>Total</b></td><td style="text-align:right"><b>${e.total.toFixed(2)}</b></td></tr>
+  <tr><td colspan="2">Received</td><td style="text-align:right">${(e.received||0).toFixed(2)}</td></tr><tr><td colspan="2">Balance</td><td style="text-align:right">${(e.total-(e.received||0)).toFixed(2)}</td></tr></tbody></table>
+  ${tax?`<p style="font-size:11px">${S.cfg.eventRate===5?"GST @5% – ITC restricted to same-line input services, as per notification.":""}</p>`:`<p style="font-size:11px">Exempt – transport of students, faculty and staff for a recognised educational institution.</p>`}
+  <p style="margin-top:50px;text-align:right">For ${esc(S.cfg.bizName)}<br><br>Authorised signatory</p>`);
+}
+function printCommission(p,s){
+  const k=S.month+"|"+p,rate=S.cfg.commRate,gst=r2(s.comm*rate/100);
+  let no=S.cfg.commInv[k];
+  if(!no){no=nextInvNo("comm",S.month+"-01");Store.cfg({commInv:{...S.cfg.commInv,[k]:no}})}
+  showInv(`${hdrBlock("TAX INVOICE – BOOKING COMMISSION")}
+  <table style="border:0"><tr><td style="border:0">No: <b>${esc(no)}</b></td><td style="border:0;text-align:right">Period: <b>${monthName(S.month)}</b></td></tr></table>
+  <p>To: <b>${esc(p)}</b></p>
+  <table><thead><tr><th>Date</th><th>Bus</th><th>Trip / passenger</th><th style="text-align:right">Fare collected ₹</th><th style="text-align:right">Commission ₹</th></tr></thead><tbody>
+  ${s.rows.sort((a,b)=>a.date.localeCompare(b.date)).map(e=>`<tr><td>${esc(e.date)}</td><td>${esc(e.vehicle||"")}</td><td>${esc(e.route||"")} ${esc(e.party||"")}</td><td style="text-align:right">${e.gross.toFixed(2)}</td><td style="text-align:right">${e.base.toFixed(2)}</td></tr>`).join("")}
+  <tr><td colspan="3"><b>Total</b></td><td style="text-align:right"><b>${s.gross.toFixed(2)}</b></td><td style="text-align:right"><b>${s.comm.toFixed(2)}</b></td></tr></tbody></table>
+  <table style="margin-top:10px"><tbody><tr><td>Commission (SAC 998599 / agency service)</td><td style="text-align:right">${s.comm.toFixed(2)}</td></tr>
+  <tr><td>GST @${rate}% (CGST ${rate/2}% + SGST ${rate/2}%; IGST if inter-state)</td><td style="text-align:right">${gst.toFixed(2)}</td></tr>
+  <tr><td>Fare collected on your behalf</td><td style="text-align:right">${s.gross.toFixed(2)}</td></tr>
+  <tr><td><b>Net payable to ${esc(p)}</b> (fare − commission − GST)</td><td style="text-align:right"><b>${r2(s.gross-s.comm-gst).toFixed(2)}</b></td></tr></tbody></table>
+  <p style="margin-top:50px;text-align:right">For ${esc(S.cfg.bizName)}<br><br>Authorised signatory</p>`);
+}
+
+/* ===================== BOOT ===================== */
+Store.init().catch(e=>{$("#app").innerHTML=`<div id="login" class="card"><h2>Cannot start</h2><p class="bad">${esc(e.message)}</p></div>`});
+</script>
+</body>
+</html>
